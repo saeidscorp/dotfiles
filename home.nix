@@ -38,17 +38,46 @@
     unstable.devenv
   ];
 
+  programs.bash.enable = true;
+
   programs.direnv = {
     enable = true;
     enableBashIntegration = true;
     nix-direnv.enable = true;
   };
 
+  # Once devenv lands in the next stable release of home-manager, you can enable it like this:
+  # programs.devenv = {
+  #   enable = true;
+  #   package = pkgs.unstable.devenv;
+  #   enableBashIntegration = true;
+  # };
+
   programs.starship = {
     enable = true;
   };
 
-  programs.bash.enable = true;
+  programs.htop.enable = true;
+
+  programs.bat = {
+    enable = true;
+    extraPackages = with pkgs.bat-extras; [ batdiff batman batgrep batwatch ];
+  };
+
+  programs.git = {
+    enable = true;
+    settings = {
+      user.email = "saeidscorp@yahoo.com";
+      user.name = "Saeid Akbari";
+    };
+  };
+
+  programs.jq.enable = true;
+
+  programs.lsd = {
+    enable = true;
+    enableBashIntegration = true;
+  };
 
   # Home Manager is pretty good at managing dotfiles. The primary way to manage
   # plain files is through 'home.file'.
@@ -63,14 +92,6 @@
     #   org.gradle.console=verbose
     #   org.gradle.daemon.idletimeout=3600000
     # '';
-  };
-
-  programs.git = {
-    enable = true;
-    settings = {
-      user.email = "saeidscorp@yahoo.com";
-      user.name = "Saeid Akbari";
-    };
   };
 
   home.sessionPath = [
