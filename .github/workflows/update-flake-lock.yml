@@ -1,0 +1,43 @@
+name: Update flake.lock
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  BRANCH: update_flake_lock_action
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      operation: ${{ steps.update.outputs.pull-request-operation }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/determinate-nix-action@v3
+      - id: update
+        uses: DeterminateSystems/update-flake-lock@v29
+        with:
+          branch: ${{ env.BRANCH }}
+          pr-title: "flake.lock: update"
+
+  # PRs opened with GITHUB_TOKEN get pull_request runs that wait for a
+  # manual "Approve workflows to run" click; workflow_dispatch is exempt,
+  # so start CI on the PR branch directly. The only job that may do so.
+  ci:
+    needs: update
+    if: contains(fromJSON('["created", "updated"]'), needs.update.outputs.operation)
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - name: Run CI on the update branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
