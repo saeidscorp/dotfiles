@@ -11,7 +11,7 @@ help: ## List the targets
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z]+:.*## / { printf "  make %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 switch: ## Apply the configuration (also the first time)
-	$(NIX) run .
+	$(NIX) run .#$(USER)
 
 update: ## Update flake.lock
 	$(NIX) flake update

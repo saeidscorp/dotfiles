@@ -1,7 +1,4 @@
-# The portable profile: shells, prompt and CLI tools, the same on macOS and
-# Linux/WSL. flake.nix adds username, home, stateVersion and the rest of the
-# standalone settings. A NixOS / nix-darwin host fills in username and home, and
-# must set home.stateVersion itself.
+# Portable profile for macOS and Linux/WSL. Standalone settings live in flake.nix.
 {
   config,
   lib,
@@ -12,9 +9,7 @@
 let
   nixDefault = "/nix/var/nix/profiles/default";
 
-  # Every shell's PATH starts with the personal overrides, then the Nix
-  # profiles; NixOS's setuid wrappers (sudo, mount) stay ahead of them. Drops
-  # duplicates (POSIX: sh, bash 3.2, zsh).
+  # PATH: NixOS wrappers, personal bins, Nix profiles, then the rest, deduped (POSIX).
   pathFront = ''
     case ":$PATH:" in *:/run/wrappers/bin:*) __hm_rest=/run/wrappers/bin: ;; *) __hm_rest= ;; esac
     __hm_rest="$__hm_rest$HOME/.local/bin:$HOME/bin:${config.home.profileDirectory}/bin:${nixDefault}/bin''${PATH:+:$PATH}:"
@@ -28,14 +23,10 @@ let
     unset __hm_rest __hm_dir __hm_path
   '';
 
-  # A UTF-8 locale where none is set (env -i, launchd, some ssh clients), for
-  # bash-completion and the prompt's width. Runs after the system's files, so
-  # a system locale wins.
+  # UTF-8 fallback when no locale is set (env -i, launchd, some ssh clients).
   langFallback = ''export LANG="''${LANG:-C.UTF-8}"'';
 
-  # Untracked, machine-local escape hatch for a managed rc file, sourced last
-  # (POSIX: sh, bash 3.2, zsh). Never recursively: a managed file moved there
-  # would otherwise source itself.
+  # Source ~/<file>.local last, guarded against a managed file moved there sourcing itself.
   sourceLocal =
     file:
     let
@@ -49,9 +40,7 @@ let
       fi
     '';
 
-  # ~/.profile and ~/.zprofile: login shells, after the system's login files,
-  # which can reorder PATH (macOS path_helper, /etc/profile.d) or reset it
-  # (Debian's /etc/profile).
+  # Login shells: restore PATH order after path_helper or /etc/profile mess with it.
   loginProfile =
     file:
     lib.mkMerge [
@@ -63,10 +52,7 @@ in
   home = {
     packages = [ pkgs.gnumake ];
 
-    # hm-session-vars runs once per session, from ~/.profile, ~/.bashrc and
-    # ~/.zshenv. Installers hook Nix into only some shells' /etc files, and
-    # single-user Nix into none, so load it here unless the profile is already
-    # on PATH.
+    # Load Nix here unless already on PATH: installers hook only some shells.
     sessionVariablesExtra = ''
       case ":$PATH:" in
         *":${config.home.profileDirectory}/bin:"*) ;;
@@ -80,9 +66,7 @@ in
       ${pathFront}
     '';
 
-    # `git config --global` writes to ~/.gitconfig if it exists, else into
-    # the managed ~/.config/git/config, a store file that single-user Nix
-    # lets it rewrite. Keep an untracked ~/.gitconfig as its target.
+    # Give `git config --global` an untracked target instead of the managed file.
     activation.gitconfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       if [ ! -e "$HOME/.gitconfig" ] && [ ! -L "$HOME/.gitconfig" ]; then run touch "$HOME/.gitconfig"; fi
     '';
@@ -92,10 +76,7 @@ in
     bash = {
       enable = true;
       bashrcExtra = lib.mkMerge [
-        # Fedora's skeleton ~/.bashrc, replaced here, sourced /etc/bashrc for
-        # its non-login shells. Login shells get it from /etc/profile, and
-        # Nix-built bashes read it by themselves. Non-login bash gets the
-        # session variables too.
+        # Stand in for Fedora's skeleton: /etc/bashrc for non-login system bash.
         (lib.mkBefore ''
           if [ -f /etc/bashrc ] && ! shopt -q login_shell; then
             case "$(readlink -f "$BASH")" in /nix/store/*) ;; *) . /etc/bashrc ;; esac
@@ -129,8 +110,7 @@ in
         (sourceLocal ".zshenv")
       ];
       profileExtra = loginProfile ".zprofile";
-      # The login zsh is the system's, `zsh` on PATH is Home Manager's newer
-      # one: each version keeps its own completion dump and help.
+      # System and Nix zsh differ in version: separate completion dumps.
       completionInit = ''autoload -U compinit && compinit -d "''${ZDOTDIR:-$HOME}/.zcompdump-$ZSH_VERSION"'';
       initContent = lib.mkMerge [
         (lib.mkOrder 521 "[[ -d $HELPDIR ]] || unset HELPDIR") # after HM sets it
@@ -146,8 +126,7 @@ in
 
     devenv = {
       enable = true;
-      # direnv's `use devenv` already activates projects; devenv's own shell
-      # hook would activate them a second time.
+      # direnv's `use devenv` activates projects already.
       enableBashIntegration = false;
       enableZshIntegration = false;
     };
@@ -187,15 +166,12 @@ in
     };
   };
 
-  # Flakes for this repo, direnv and devenv on upstream Nix; harmless where
-  # they're already on. Machine-local settings go in nix.local.conf.
+  # Flakes on upstream Nix; machine-local settings go in nix.local.conf.
   xdg.configFile."nix/nix.conf".text = ''
     extra-experimental-features = nix-command flakes
     !include nix.local.conf
   '';
 
-  # home-configuration.nix(5) is built locally on every update and triggers an
-  # options.json context warning on Determinate Nix; `home-manager --help` and
-  # the online option reference remain.
+  # Slow to build and warns on Determinate Nix.
   manual.manpages.enable = false;
 }

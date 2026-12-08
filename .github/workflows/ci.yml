@@ -19,8 +19,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One runner per supported system; Nix picks the runner's own
-        # system, so no system names appear here.
         runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
