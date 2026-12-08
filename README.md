@@ -13,7 +13,8 @@ can import `homeModules.default` instead and must set `home.stateVersion`.
 ## SteamOS
 
 The flake also has a `deck` account (`make switch` picks the config by `$USER`; `deck.nix` adds a
-bash-to-zsh hand-off, so don't `usermod` the login shell: SteamOS updates rewrite `/etc`). Put
+bash-to-zsh hand-off, so don't `usermod` the login shell: SteamOS updates rewrite `/etc`; the
+hand-off drops `~/.bashrc.local`, so put interactive setup in `~/.zshrc.local`). Put
 Nix's store on `/home` (Determinate's `steam-deck` planner) so image updates don't wipe it. Use
 Flatpak and home directory installs so they survive SteamOS image updates.
 
@@ -33,8 +34,8 @@ Flatpak and home directory installs so they survive SteamOS image updates.
 
 ## Prerequisites
 
-- **User `Saeid`** (case-sensitive; activation refuses any other `$USER`). Home is
-  `/home/Saeid` or `/Users/Saeid`.
+- **User `Saeid`** (case-sensitive; activation refuses a `$USER` that has no config in
+  `flake.nix`: `Saeid`, `deck`). Home is `/home/Saeid` or `/Users/Saeid`.
 
   ```sh
   sudo useradd -m -s /bin/bash -G sudo Saeid && sudo passwd Saeid   # wheel on Fedora
@@ -60,7 +61,7 @@ Existing `~/.profile`, `~/.bashrc`, `~/.zsh*` are replaced. Move anything you wa
 ```sh
 git clone https://github.com/saeidscorp/dotfiles ~/.dotfiles && cd ~/.dotfiles
 nix --extra-experimental-features 'nix-command flakes' run .#"$USER"
-sudo usermod -s /usr/bin/zsh "$USER"   # Linux, not the Deck; then log in again
+sudo usermod -s /usr/bin/zsh "$USER"   # Linux, not NixOS (use `users.users.Saeid.shell = pkgs.zsh`) and not the Deck; then log in again
 ```
 
 Replaced files are kept as `<file>.hm-backup-<timestamp>`. Activation stops on symlinks from
