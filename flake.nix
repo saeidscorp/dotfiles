@@ -16,7 +16,13 @@
       home-manager,
     }:
     let
-      username = "Saeid";
+      usernames = [
+        "Saeid"
+        "deck" # Steam Deck
+      ];
+      defaultUser = "Saeid";
+      # Extra modules for one account only.
+      hostModules.deck = [ ./deck.nix ];
 
       eachSystem =
         f:
@@ -28,6 +34,7 @@
 
       # Standalone only; hosts importing homeModules.default set these themselves.
       standalone =
+        username:
         {
           config,
           lib,
@@ -53,7 +60,7 @@
         };
 
       activationOf =
-        pkgs:
+        pkgs: username:
         self.legacyPackages.${pkgs.stdenv.hostPlatform.system}.homeConfigurations.${username}.activationPackage;
 
       lint =
@@ -69,32 +76,41 @@
 
       # Where `home-manager switch` looks for homeConfigurations.$USER.
       legacyPackages = eachSystem (pkgs: {
-        homeConfigurations.${username} = home-manager.lib.homeManagerConfiguration {
-          inherit pkgs;
-          modules = [
-            self.homeModules.default
-            standalone
-          ];
-        };
+        homeConfigurations = nixpkgs.lib.genAttrs usernames (
+          username:
+          home-manager.lib.homeManagerConfiguration {
+            inherit pkgs;
+            modules = [
+              self.homeModules.default
+              (standalone username)
+            ]
+            ++ hostModules.${username} or [ ];
+          }
+        );
       });
 
       packages = eachSystem (pkgs: {
-        default = activationOf pkgs;
+        default = activationOf pkgs defaultUser;
       });
 
-      # `nix run .`: activate before the home-manager CLI exists.
-      apps = eachSystem (pkgs: {
-        default = {
-          type = "app";
-          program = "${activationOf pkgs}/activate";
-          meta.description = "Activate the home configuration";
-        };
-      });
+      # `nix run .#<user>` (default Saeid): activate before the home-manager CLI exists.
+      apps = eachSystem (
+        pkgs:
+        let
+          app = username: {
+            type = "app";
+            program = "${activationOf pkgs username}/activate";
+            meta.description = "Activate the home configuration of ${username}";
+          };
+        in
+        nixpkgs.lib.genAttrs usernames app // { default = app defaultUser; }
+      );
 
       formatter = eachSystem (pkgs: pkgs.nixfmt-tree);
 
       checks = eachSystem (pkgs: {
-        home = activationOf pkgs;
+        home = activationOf pkgs defaultUser;
+        home-deck = activationOf pkgs "deck";
         format = lint pkgs "format" [ pkgs.nixfmt ] "find . -name '*.nix' -exec nixfmt --check {} +";
         actionlint = lint pkgs "actionlint" [
           pkgs.actionlint

@@ -10,6 +10,27 @@ Home Manager 26.11.
 `home.nix` is the profile; `flake.nix` adds the standalone settings. NixOS and nix-darwin hosts
 can import `homeModules.default` instead and must set `home.stateVersion`.
 
+## SteamOS
+
+The flake also has a `deck` account (`make switch` picks the config by `$USER`; `deck.nix` adds a
+bash-to-zsh hand-off, so don't `usermod` the login shell: SteamOS updates rewrite `/etc`). Put
+Nix's store on `/home` (Determinate's `steam-deck` planner) so image updates don't wipe it. Use
+Flatpak and home directory installs so they survive SteamOS image updates.
+
+- Run ChatGPT (including Codex) and Claude Desktop in separate Ubuntu 24.04 Distroboxes.
+  Update with `apt` inside each box. Export the vendor launcher by full path, for example
+  `distrobox-export --app /usr/share/applications/chatgpt.desktop`.
+  [ChatGPT Linux setup](https://learn.chatgpt.com/docs/linux/linux-app) · [Claude Linux setup](https://support.claude.com/en/articles/10065433-install-claude-desktop)
+- Open Gemini in a Vivaldi Flatpak app window. Extract Antigravity's Linux archive under
+  `~/.local/opt/google-antigravity` and add a KDE launcher with its bundled icon.
+  [Antigravity downloads](https://antigravity.google/download/?os=linux)
+- For desktop deep links, pass the URL with `%U` in the host launcher's `Exec` and
+  declare `MimeType=x-scheme-handler/<scheme>;`. Check defaults with
+  `xdg-mime query default x-scheme-handler/<scheme>`. For the ChatGPT box above, use
+  `xdg-mime default chatgpt-chatgpt.desktop x-scheme-handler/codex`.
+- Use the official user installs for `codex`, `claude`, `agy`, `grok`, and `copilot`.
+  Put `~/.local/bin` on `PATH` in the stock shell.
+
 ## Prerequisites
 
 - **User `Saeid`** (case-sensitive; activation refuses any other `$USER`). Home is
@@ -38,8 +59,8 @@ Existing `~/.profile`, `~/.bashrc`, `~/.zsh*` are replaced. Move anything you wa
 
 ```sh
 git clone https://github.com/saeidscorp/dotfiles ~/.dotfiles && cd ~/.dotfiles
-nix --extra-experimental-features 'nix-command flakes' run .
-sudo usermod -s /usr/bin/zsh "$USER"   # Linux; then log in again
+nix --extra-experimental-features 'nix-command flakes' run .#"$USER"
+sudo usermod -s /usr/bin/zsh "$USER"   # Linux, not the Deck; then log in again
 ```
 
 Replaced files are kept as `<file>.hm-backup-<timestamp>`. Activation stops on symlinks from
